@@ -1,0 +1,13 @@
+{
+  "mcpServers": {
+    "worksense-burnout": {
+      "command": "python3",
+      "args": [
+        "/ABSOLUTE/PATH/TO/WorkSense-AI---Personal-Burnout-Intelligence-main 2/mcp_server/server.py"
+      ],
+      "env": {
+        "WORKSENSE_SCOPED_EMPLOYEE": "ENG_0001"
+      }
+    }
+  }
+}

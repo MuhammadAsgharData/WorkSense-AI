@@ -1,0 +1,32 @@
+# secrets
+.env
+.env.*
+!.env.example
+
+# dependencies
+node_modules/
+
+# macOS
+.DS_Store
+
+# build output
+dist/
+build/
+
+# logs
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+*.log
+
+# python
+__pycache__/
+*.pyc
+.pytest_cache/
+
+# streamlit local secrets
+.streamlit/secrets.toml
+
+# editor
+.vscode/
+.idea/
