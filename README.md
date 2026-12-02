@@ -1,6 +1,6 @@
 # WorkSense AI — Personal Burnout Intelligence
 
-WorkSense AI is a personal, privacy-first burnout intelligence system for engineers. It combines a **Python Burnout Scoring & Recovery Engine**, a **Model Context Protocol (MCP) server**, and a **React + TypeScript + Vite dashboard** with an **AI Agent chatbot** powered by **Google Gemini** (or Groq) tool calling and optional Google Calendar sync.
+WorkSense AI is a personal, privacy-first burnout intelligence system for engineers. It combines a **Python Burnout Scoring & Recovery Engine**, a **Model Context Protocol (MCP) server**, and a **React + TypeScript + Vite dashboard** with an **AI Agent chatbot** powered by **Google Gemini** tool calling and optional Google Calendar sync.
 
 ---
 
