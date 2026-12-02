@@ -107,11 +107,14 @@ def get_secret(key: str) -> str:
 
 
 @st.cache_resource
-def get_mcp_client() -> PythonMcpClient:
-    """Keep a persistent Python MCP stdio server connection across Streamlit reruns."""
-    client = PythonMcpClient()
-    client.ensure_connected()
-    return client
+def get_mcp_client() -> tuple[PythonMcpClient | None, str]:
+    """Create and connect the Python MCP stdio client once per server process."""
+    try:
+        client = PythonMcpClient()
+        client.ensure_connected()
+        return client, ""
+    except Exception as exc:  # noqa: BLE001
+        return None, str(exc)
 
 
 def offline_fallback_reply(user_input: str, assessment: dict[str, Any], rec: dict[str, Any]) -> str:
@@ -252,8 +255,7 @@ def render_burnout_trend_chart(recent_weeks: list[dict[str, Any]]) -> go.Figure:
 
 def main() -> None:
     init_session_state()
-    mcp_client = get_mcp_client()
-    mcp_status = mcp_client.get_status()
+    mcp_client, mcp_error = get_mcp_client()
     gemini_key = get_secret("GEMINI_API_KEY")
 
     with st.sidebar:
@@ -284,6 +286,14 @@ def main() -> None:
         ).strip()
 
         st.divider()
+        if mcp_client is None:
+            st.error(f"MCP Connection Failed: {mcp_error}")
+            if st.button("Retry MCP Connection", width="stretch"):
+                get_mcp_client.clear()
+                st.rerun()
+            st.stop()
+
+        mcp_status = mcp_client.get_status()
         st.success(
             f"MCP Connected · {len(mcp_status['tools'])} tools ({mcp_status['server_info']['name']})"
         )
@@ -434,78 +444,3 @@ def main() -> None:
             st.dataframe(
                 factor_df,
                 hide_index=True,
-                width="stretch",
-                column_config={
-                    "Load %": st.column_config.ProgressColumn("Load %", min_value=0, max_value=100, format="%.1f%%")
-                },
-            )
-            ask_sim_clicked = st.button("Ask AI about this scenario")
-
-    # Recovery Recommendations
-    with st.container(border=True):
-        st.markdown("### Recovery Recommendations")
-        r1, r2, r3 = st.columns(3)
-        r1.markdown(f"**Top Action:** {rec['recommendation']}  \n*Urgency:* {rec['urgency']} · *Need score:* {rec['need_score']}")
-        r2.markdown("**Why this recommendation:**  \n" + " ".join(rec["reasons"][:2]))
-        outlook = " | ".join(f"W{w['week']}: {w['intensity']}" for w in rec["workload_forecast_4w"])
-        r3.markdown(f"**4-Week Team Outlook:**  \n{outlook}")
-
-    # AI Agent Chat Section
-    st.markdown("### WorkSense AI Assistant")
-    if st.session_state.chat_error:
-        st.warning(f"Gemini fallback triggered: {st.session_state.chat_error}")
-
-    q1, q2, q3, q4 = st.columns(4)
-    quick_prompt: str | None = None
-    if q1.button("This week?", width="stretch"):
-        quick_prompt = "Summarize my workload and burnout risk this week."
-    if q2.button("Time off?", width="stretch"):
-        quick_prompt = "Should I take time off, and which upcoming week is best?"
-    if q3.button("Simulate 2 PTO days", width="stretch"):
-        quick_prompt = "Simulate taking 2 PTO days and reducing overtime by 4 hours for me."
-    if q4.button("Focus plan", width="stretch"):
-        quick_prompt = "Create a concise focus and recovery plan for this week."
-
-    if plan_today_clicked:
-        quick_prompt = "Build a realistic focus and recovery plan for today based on my current workload and burnout score."
-    elif ask_sim_clicked:
-        quick_prompt = (
-            f"I simulated overtime {overtime_delta:+.0f}h, after-hours {after_hours_delta:+d}m, "
-            f"and {planned_pto:.1f} PTO days. Analyze the impact and recommend next steps."
-        )
-
-    if quick_prompt:
-        with st.spinner("Querying Python MCP tools..."):
-            submit_agent_message(quick_prompt, mcp_client, gemini_key, employee_id, assessment, rec)
-        st.rerun()
-
-    for msg in st.session_state.messages:
-        with st.chat_message(msg["role"]):
-            st.markdown(msg["text"])
-            trace = msg.get("tool_trace") or []
-            if trace:
-                with st.expander(f"MCP Tools Used ({len(trace)})"):
-                    for item in trace:
-                        st.code(
-                            f"{item['name']}({json.dumps(item['arguments'])})"
-                            + (" [error]" if item.get("isError") else ""),
-                            language="text",
-                        )
-
-    user_prompt = st.chat_input("Ask about your burnout score, PTO timing, or what-if scenarios...")
-    if user_prompt:
-        with st.spinner("Querying Python MCP tools..."):
-            submit_agent_message(user_prompt, mcp_client, gemini_key, employee_id, assessment, rec)
-        st.rerun()
-
-    st.markdown(
-        f"<div class='ws-footer'>"
-        f"<span><strong>WorkSense AI</strong> · Python 35/25/20/20 Burnout Scorer + MCP Server</span>"
-        f"<span>Operational workload proxy only (not medical advice) · Scoped to {employee_id}</span>"
-        f"</div>",
-        unsafe_allow_html=True,
-    )
-
-
-if __name__ == "__main__":
-    main()
