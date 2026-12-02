@@ -188,7 +188,7 @@ def run_gemini_mcp_agent(
     profile_summary: str,
     user_input: str,
     recent_messages: list[dict[str, str]],
-    model: str = "gemini-2.5-flash",
+    model: str = "gemini-3.5-flash-lite",
 ) -> dict[str, Any]:
     """Run a multi-step Gemini tool-calling loop backed by the Python MCP server."""
     if not gemini_api_key:
@@ -225,7 +225,12 @@ def run_gemini_mcp_agent(
     messages.append({"role": "user", "content": user_input})
 
     tool_trace: list[dict[str, Any]] = []
-    chosen_model = os.environ.get("GEMINI_MODEL", model)
+    local_env = load_local_env()
+    chosen_model = (
+        os.environ.get("GEMINI_MODEL", "").strip()
+        or local_env.get("GEMINI_MODEL", "").strip()
+        or model
+    )
 
     for _ in range(4):
         resp = requests.post(
